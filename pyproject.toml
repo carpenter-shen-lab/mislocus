@@ -1,0 +1,55 @@
+[project]
+name = "mislocus"
+version = "0.1.0"
+description = "Benchmark protein-localization representations on missense variants (MisLocus)"
+requires-python = ">=3.12"
+dependencies = ["numpy>=1.26,<2", "polars>=1.39", "pandas>=2", "pyarrow>=14", "scipy>=1.11", "scikit-learn>=1.4",
+                "xgboost>=2", "copairs==0.5.4", "duckdb>=1", "pyyaml>=6"]
+
+[project.optional-dependencies]
+crops = ["huggingface_hub>=0.24"]
+prepare = ["pycytominer>=1"]
+
+[project.scripts]
+mislocus = "mislocus.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+# The versions the paper's scores were computed with (receipts: polars 1.40.0, xgboost 3.2.0 CUDA, copairs 0.5.4).
+[tool.pixi.dependencies]
+python = "3.12.*"
+numpy = "1.26.4.*"
+polars = "1.40.0.*"
+pandas = ">=2"
+pyarrow = ">=14"
+scipy = "1.17.1.*"
+scikit-learn = "1.8.0.*"
+duckdb = "1.5.2.*"
+pyyaml = ">=6"
+pytest = ">=8"
+
+[tool.pixi.pypi-dependencies]
+mislocus = { path = ".", editable = true }
+copairs = "==0.5.4"
+
+[tool.pixi.feature.cpu.dependencies]
+xgboost = { version = "3.2.0.*", build = "*cpu*" }
+
+[tool.pixi.feature.gpu.dependencies]
+xgboost = { version = "3.2.0.*", build = "*cuda*" }
+[tool.pixi.feature.gpu.system-requirements]
+cuda = "12"
+
+[tool.pixi.environments]
+default = { features = ["cpu"], solve-group = "cpu" }
+gpu = { features = ["gpu"], solve-group = "gpu" }
+
+[tool.pixi.tasks]
+test = { cmd = "pytest -q -p no:cacheprovider tests", env = { CUDA_VISIBLE_DEVICES = "", POLARS_MAX_THREADS = "8", OMP_NUM_THREADS = "1", OPENBLAS_NUM_THREADS = "1" } }
+smoke = { cmd = "pytest -q -p no:cacheprovider tests/test_smoke.py", env = { CUDA_VISIBLE_DEVICES = "", POLARS_MAX_THREADS = "8", OMP_NUM_THREADS = "1" } }
