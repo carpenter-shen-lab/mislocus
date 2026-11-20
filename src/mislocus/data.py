@@ -136,10 +136,18 @@ def load(path: str | Path | None = None) -> Dataset:
     return Dataset(path)
 
 
-def heldout_split(ds: Dataset) -> dict[str, list[str]]:
-    """Genes to train on and genes to hold out, for training your own model without the held-out genes."""
-    split = json.loads((ds.root / 'manifest/heldout_genes.json').read_text())['split']
-    return {'train': sorted(split['train_genes']), 'held_out': sorted(split['held_out_genes'])}
+def training_split(ds: Dataset, protocol: str = 'standard') -> dict:
+    """The cells a model may be trained on for its evaluation under ``protocol`` to be valid (the paper's split).
+
+    All six batches. Plates by technical replicate (the end of ``Metadata_Plate``): train on T1 and T2, validate on T3. T4 is
+    the test plate of every protocol and is never used. ``heldout_genes`` also leaves out every cell (reference and all
+    variants) of the 24 held-out genes, the gene being the text before the first underscore of the allele. ``confound``
+    re-scores the standard model on intensity-matched cells, so its split is the standard one."""
+    if protocol not in ('standard', 'heldout_genes', 'confound'):
+        raise ValueError("protocol must be 'standard', 'heldout_genes' or 'confound'")
+    genes = json.loads((ds.root / 'manifest/heldout_genes.json').read_text())['split']['held_out_genes']
+    return {'train': ['T1', 'T2'], 'val': ['T3'], 'test': ['T4'],
+            'exclude_genes': sorted(genes) if protocol == 'heldout_genes' else []}
 
 
 def crops(crop_dir: str | Path, batch: str, alleles: list[str] | None = None):

@@ -24,15 +24,13 @@ ml.compare(results)                                     # your row in the paper'
 
 From the command line: `mislocus evaluate --features 'my/{batch}.parquet' --name my-model`.
 
-A worked example that trains a small ViT without the held-out genes, embeds the crops and scores them:
-`notebooks/train_example.ipynb` (`MISLOCUS_CROPS=crops/ pixi run -e example notebook`; needs a GPU).
 
 ## The three protocols of the paper
 
 | Protocol | What it asks | How |
 |---|---|---|
 | **Standard** (held-out plate) | Does the representation detect variant effects on a plate it was never trained or calibrated on? | `ml.evaluate(scores)` |
-| **Held-out genes** | Does a representation trained on MisLocus still work on genes it never saw? | train without `ml.heldout_split(ds)["held_out"]`, then `ml.evaluate([retrained, reference], protocol="heldout_genes", pairs=[("retrained", "reference")])` |
+| **Held-out genes** | Does a representation trained on MisLocus still work on genes it never saw? | train on `ml.training_split(ds, "heldout_genes")`, then `ml.evaluate([retrained, reference], protocol="heldout_genes", pairs=[("retrained", "reference")])` |
 | **Confound control** (intensity matched) | Is the signal more than protein abundance? | `ml.evaluate({m: ml.score(feats, name="my-model", match=m) for m in ("gfp", "gfp_size", "4ch")}, protocol="confound")` |
 
 The **standard** protocol reports, for every setting:
@@ -49,6 +47,22 @@ channels (`4ch`).
 
 Every protocol evaluates your setting together with the paper's settings, on the same variants and with the same statistics, so
 the numbers are directly comparable. Definitions of every column: [docs/metrics.md](docs/metrics.md).
+
+## Training your own model
+
+If your model learns from MisLocus images, train it only on what `ml.training_split(ds, protocol)` allows, or the evaluation
+is not valid:
+
+| Protocol | Train | Validate | Never use |
+|---|---|---|---|
+| Standard | plates T1, T2 | T3 | T4 (the test plate) |
+| Held-out genes | plates T1, T2, without the 24 held-out genes | T3, without them | T4; any cell of a held-out gene |
+| Confound control | as standard: it scores the same model again on intensity-matched cells | | |
+
+Plates are named by their technical replicate (`Metadata_Plate` ends in T1 to T4), and the gene of a crop folder is the text
+before the first underscore. The paper trained on all six batches with this split. For the held-out-gene protocol, train one
+model on the standard split and one on the held-out-gene split, and pass both as a pair. `notebooks/train_example.ipynb` does
+this end to end with a small ViT (`MISLOCUS_CROPS=crops/ pixi run -e example notebook`; needs a GPU).
 
 ## Data you need
 
