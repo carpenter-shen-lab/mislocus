@@ -24,6 +24,9 @@ ml.compare(results)                                     # your row in the paper'
 
 From the command line: `mislocus evaluate --features 'my/{batch}.parquet' --name my-model`.
 
+A worked example that trains a small ViT without the held-out genes, embeds the crops and scores them:
+`notebooks/train_example.ipynb` (`MISLOCUS_CROPS=crops/ pixi run -e example notebook`; needs a GPU).
+
 ## The three protocols of the paper
 
 | Protocol | What it asks | How |

@@ -46,10 +46,18 @@ xgboost = { version = "3.2.0.*", build = "*cuda*" }
 [tool.pixi.feature.gpu.system-requirements]
 cuda = "12"
 
+[tool.pixi.feature.example.dependencies]
+pytorch = { version = "2.*", build = "*cuda*" }
+timm = "*"
+nbconvert = "*"
+ipykernel = "*"
+
 [tool.pixi.environments]
 default = { features = ["cpu"], solve-group = "cpu" }
 gpu = { features = ["gpu"], solve-group = "gpu" }
+example = { features = ["gpu", "example"], solve-group = "example" }
 
 [tool.pixi.tasks]
 test = { cmd = "pytest -q -p no:cacheprovider tests", env = { CUDA_VISIBLE_DEVICES = "", POLARS_MAX_THREADS = "8", OMP_NUM_THREADS = "1", OPENBLAS_NUM_THREADS = "1" } }
+notebook = { cmd = "jupyter nbconvert --to notebook --execute --inplace notebooks/train_example.ipynb --ExecutePreprocessor.timeout=-1" }
 smoke = { cmd = "pytest -q -p no:cacheprovider tests/test_smoke.py", env = { CUDA_VISIBLE_DEVICES = "", POLARS_MAX_THREADS = "8", OMP_NUM_THREADS = "1" } }
