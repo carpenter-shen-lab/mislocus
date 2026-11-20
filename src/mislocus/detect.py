@@ -132,8 +132,9 @@ def classifier_metrics(pred, labels) -> dict:
 
 
 def score_xgb(frame: pl.DataFrame, channels: dict[str, list[str]], *, backend: str = 'cpu', model: str = 'features',
-              max_imbalance: float = MAX_IMBALANCE) -> dict[str, pl.DataFrame]:
-    """Score one batch. ``channels`` maps a channel name to its feature columns. Returns scores, controls, classifier metrics."""
+              max_imbalance: float = MAX_IMBALANCE, matcher=None) -> dict[str, pl.DataFrame]:
+    """Score one batch. ``channels`` maps a channel name to its feature columns. Returns scores, controls, classifier metrics.
+    ``matcher`` (``matching.Matcher``; the frame needs intensities from ``matching.attach_intensity``) restricts every fold."""
     if frame['Metadata_Batch'].n_unique() != 1:
         raise ValueError('score one batch at a time')
     device = select_device(backend)
@@ -144,6 +145,10 @@ def score_xgb(frame: pl.DataFrame, channels: dict[str, list[str]], *, backend: s
         for fold_id, train_plates, test_plates in t4_folds(cells):
             train = cells.filter(pl.col('Metadata_Plate').is_in(train_plates))
             test = cells.filter(pl.col('Metadata_Plate').is_in(test_plates))
+            if matcher is not None:   # confound control (matching.py)
+                train, test = matcher.apply(train), matcher.apply(test)
+                if train is None or test is None:
+                    continue
             counts = train['Label'].value_counts()['count']
             if train.height < 50 or test.height < 10 or len(counts) != 2 or test['Label'].n_unique() != 2 or counts.max() / counts.min() > 100:
                 continue

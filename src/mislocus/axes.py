@@ -172,3 +172,45 @@ def blinded_axis(task, alleles, score, hit, blinded: pd.DataFrame, expert: pd.Da
                   'blinded_AUROC_lo': np.percentile(vals, 2.5), 'blinded_AUROC_hi': np.percentile(vals, 97.5),
                   'blinded_AP': average_precision_score(y, sj), 'blinded_recall': tp / max(y.sum(), 1),
                   'blinded_precision': tp / hj.sum() if hj.sum() else np.nan}
+
+
+def heldout_genes(scores: dict[str, pd.DataFrame], heldout: set[str], pairs: list[tuple[str, str]] = (), n_boot: int = 2000) -> pd.DataFrame:
+    """Protocol 2, held-out genes: gene-macro score (variant score averaged per gene, then over genes) on all genes, the 24 held-out
+    genes and the seen genes, with gene-bootstrap 95% CIs, and for each (retrained, reference) pair the paired differences and the
+    held-out minus seen difference. ``scores``: {setting: frame(allele, score)} on the same variants (the paper cohort). Draws as
+    the paper: one set of resamples per gene subset shared by all settings (paired), independent ones for held-out minus seen."""
+    alleles = {s: f.dropna(subset=['score']).assign(gene=lambda d: S.gene_of(d['allele'])) for s, f in scores.items()}
+    first = next(iter(alleles.values()))
+    genes = {'all': sorted(first['gene'].unique()), 'held_out': sorted(g for g in first['gene'].unique() if g in heldout),
+             'seen': sorted(g for g in first['gene'].unique() if g not in heldout)}
+    rng = np.random.default_rng(0)
+    idx = {sub: np.stack([rng.integers(0, len(genes[sub]), len(genes[sub])) for _ in range(n_boot)]) for sub in ('all', 'held_out', 'seen')}
+    rng2 = np.random.default_rng(2)
+    did = {sub: np.stack([rng2.integers(0, len(genes[sub]), len(genes[sub])) for _ in range(n_boot)]) for sub in ('held_out', 'seen')}
+    all_boot = np.random.default_rng(0).multinomial(len(genes['all']), np.full(len(genes['all']), 1 / len(genes['all'])), size=n_boot)
+
+    def gm(s, sub):
+        means = alleles[s].groupby('gene')['score'].mean()
+        return means.reindex(genes[sub]).to_numpy()
+
+    def est(v, i):
+        d = v[i].mean(1)
+        return float(v.mean()), float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))
+
+    rows = []
+    for s in scores:
+        v = gm(s, 'all')
+        d = (all_boot @ v) / len(v)
+        row = {'setting': s, 'all': v.mean(), 'all_lo': np.percentile(d, 2.5), 'all_hi': np.percentile(d, 97.5)}
+        for sub in ('held_out', 'seen'):
+            row[sub], row[f'{sub}_lo'], row[f'{sub}_hi'] = est(gm(s, sub), idx[sub])
+        rows.append(row)
+    for a, b in pairs:
+        row = {'setting': f'{a} - {b}'}
+        for sub in ('held_out', 'seen'):
+            row[sub], row[f'{sub}_lo'], row[f'{sub}_hi'] = est(gm(a, sub) - gm(b, sub), idx[sub])
+        dh, ds_ = gm(a, 'held_out') - gm(b, 'held_out'), gm(a, 'seen') - gm(b, 'seen')
+        draws = dh[did['held_out']].mean(1) - ds_[did['seen']].mean(1)
+        row['held_out_minus_seen'], row['did_lo'], row['did_hi'] = dh.mean() - ds_.mean(), np.percentile(draws, 2.5), np.percentile(draws, 97.5)
+        rows.append(row)
+    return pd.DataFrame(rows)

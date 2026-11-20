@@ -72,6 +72,15 @@ class Dataset:
         display = pd.read_csv(d / 'display.csv')
         return display[display.channel == ch], pd.read_parquet(d / f'{ch}-query-ap.parquet')
 
+    def intensity(self, batch: str) -> pl.DataFrame:
+        """Per-cell plate-normalized channel intensities, for the confound-controlled (intensity-matched) evaluation."""
+        return pl.read_parquet(self.root / f'intensity/{batch}.parquet')
+
+    def confound_scores(self, setting: str, task: str, mode: str) -> tuple[list[pl.DataFrame], list[pl.DataFrame]]:
+        """Released intensity-matched scores of the paper's nine confound settings (mode gfp, gfp_size or 4ch)."""
+        d = self.root / 'results/scores-confound' / mode / task / setting
+        return ([pl.read_parquet(d / b / 'scores.parquet') for b in BATCHES], [pl.read_parquet(d / b / 'controls.parquet') for b in BATCHES])
+
     def cohort(self, task: str) -> pl.DataFrame:
         """The paper's variant cohort for a task: (batch, allele) rows every setting is evaluated on."""
         return pl.read_parquet(self.root / f'manifest/cohort-{task}.parquet')

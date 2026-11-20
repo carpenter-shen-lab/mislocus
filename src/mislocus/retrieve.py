@@ -122,13 +122,19 @@ def loo_pool(df: pl.DataFrame, allele: str, platemap: str, well: str, others: li
     return loo_id, pl.concat([var, ref])
 
 
-def control_null(df: pl.DataFrame, channel: str, columns: list[str], workers: int = 2) -> pl.DataFrame:
+def control_null(df: pl.DataFrame, channel: str, columns: list[str], workers: int = 2, matcher=None) -> pl.DataFrame:
+    from .matching import match_per_plate, supports_t4_query
     rows = []
     for allele, platemap, wells, category in loo_groups(df):
         for well in wells:
             loo_id, pool = loo_pool(df, allele, platemap, well, [w for w in wells if w != well])
             if pool.height < 2:
                 continue
+            if matcher is not None:   # each pseudo pair matched per plate
+                pool = match_per_plate(matcher, pool.filter(pl.col('Metadata_node_type') == 'disease_wt'),
+                                       pool.filter(pl.col('Metadata_node_type') == 'allele'))
+                if not supports_t4_query(pool) or pool.height < 2:
+                    continue
             r = map_vs_ref(pool, [loo_id], columns, 1000, 42, workers)
             if not r.is_empty():
                 rows.append(r.with_columns(channel=pl.lit(channel), pair_id=pl.lit(loo_id), allele=pl.lit(allele),
@@ -136,16 +142,35 @@ def control_null(df: pl.DataFrame, channel: str, columns: list[str], workers: in
     return pl.concat(rows, how='diagonal') if rows else pl.DataFrame()
 
 
-def score_pa(frame: pl.DataFrame, channels: dict[str, list[str]], *, model: str = 'features', workers: int = 2) -> dict[str, pl.DataFrame]:
-    """Score one batch. Returns scores (one row per variant and channel) and controls (the LOO null)."""
+def matched_frame(frame: pl.DataFrame, alleles: list[str], matcher) -> pl.DataFrame:
+    """Each variant's matched cells with an allele-specific copy of its matched reference cells (private symbol gene::allele)."""
+    from .matching import match_per_plate, supports_t4_query
+    variants = frame.filter(pl.col('Metadata_gene_allele').is_in(alleles) & (pl.col('Metadata_node_type') == 'allele'))
+    references = frame.filter(pl.col('Metadata_node_type') == 'disease_wt')
+    parts = []
+    for allele in sorted(variants['Metadata_gene_allele'].unique().to_list()):
+        var = variants.filter(pl.col('Metadata_gene_allele') == allele)
+        gene = var['Metadata_symbol'].unique().to_list()[0]
+        kept = match_per_plate(matcher, references.filter(pl.col('Metadata_symbol') == gene), var)
+        if supports_t4_query(kept):
+            parts.append(kept.with_columns(Metadata_symbol=pl.lit(f'{gene}::{allele}')))
+    if not parts:
+        raise ValueError('intensity matching left no variant/reference comparison')
+    return pl.concat(parts, how='vertical')
+
+
+def score_pa(frame: pl.DataFrame, channels: dict[str, list[str]], *, model: str = 'features', workers: int = 2,
+             matcher=None) -> dict[str, pl.DataFrame]:
+    """Score one batch. Returns scores (one row per variant and channel) and controls (the LOO null). ``matcher``: as score_xgb."""
     if frame['Metadata_Batch'].n_unique() != 1:
         raise ValueError('score one batch at a time')
     batch = frame['Metadata_Batch'][0]
     alleles = scored_alleles(frame)
     scores, controls = [], []
+    experimental = frame if matcher is None else matched_frame(frame, alleles, matcher)
     for channel, columns in channels.items():
-        result = map_vs_ref(frame, alleles, columns, 10000, 42, workers)
-        null = control_null(frame, channel, columns, workers)
+        result = map_vs_ref(experimental, alleles, columns, 10000, 42, workers)
+        null = control_null(frame, channel, columns, workers, matcher)
         if result.is_empty() or null.is_empty():
             raise ValueError(f'{channel}: no supported variant queries or control null')
         threshold = float(null['mAP_vs_ref_norm'].quantile(.95, 'linear'))
