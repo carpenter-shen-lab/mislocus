@@ -24,6 +24,8 @@ CORE_PATTERNS = [
     'PROVENANCE.tsv',
     'features/settings.yaml',
     'features/columns.json',
+    'features/intensity/**',
+    'features/cell-count/**',
     'manifest/**',
     'labels/**',
     'hpa/**',
