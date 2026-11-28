@@ -1,5 +1,6 @@
-"""Command line: score a feature table on every axis and compare it with the paper.
+"""Command line: download data, score a feature table on every axis and compare it with the paper.
 
+    mislocus download [--dest PATH] [--features SETTING ...] [--all-features] [--crops BATCH ...] [--all-crops]
     mislocus evaluate --features 'my/{batch}.parquet' --name my-model [--backend gpu] [--out results/]
     mislocus paper                      # the paper's values
     mislocus settings                   # the paper's settings
@@ -15,8 +16,16 @@ import polars as pl
 def main(argv=None) -> int:
     import mislocus as ml
     ap = argparse.ArgumentParser(prog='mislocus', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--data', help='dataset folder (default MISLOCUS_DATA)')
+    ap.add_argument('--data', help='dataset folder (default MISLOCUS_DATA or ~/.cache/mislocus/data)')
     sub = ap.add_subparsers(dest='cmd', required=True)
+    dl = sub.add_parser('download', help='download the MisLocus dataset from Hugging Face')
+    dl.add_argument('--dest', type=Path, default=None, help='destination folder (default MISLOCUS_DATA or ~/.cache/mislocus/data)')
+    dl.add_argument('--features', nargs='+', metavar='SETTING', help='also download features for these settings or feature directories')
+    dl.add_argument('--all-features', action='store_true', help='also download all feature tables')
+    dl.add_argument('--crops', nargs='+', metavar='BATCH', help='also download single-cell crops for these batches')
+    dl.add_argument('--all-crops', action='store_true', help='also download all single-cell crops')
+    dl.add_argument('--repo-id', default=ml.HF_REPO, help='Hugging Face dataset repository id')
+    dl.add_argument('--revision', default=None, help='Hugging Face dataset git revision')
     ev = sub.add_parser('evaluate', help='score per-batch features and evaluate every axis')
     ev.add_argument('--features', required=True, help="path pattern with {batch}, one parquet per batch")
     ev.add_argument('--name', default='my-features')
@@ -28,6 +37,13 @@ def main(argv=None) -> int:
     sub.add_parser('paper', help="print the paper's values")
     sub.add_parser('settings', help="list the paper's settings")
     a = ap.parse_args(argv)
+    if a.cmd == 'download':
+        dest = a.dest if a.dest is not None else a.data
+        features = True if a.all_features else (a.features or False)
+        crops = True if a.all_crops else (a.crops or False)
+        out = ml.download(dest, features=features, crops=crops, repo_id=a.repo_id, revision=a.revision)
+        print(out)
+        return 0
     ds = ml.load(a.data)
     if a.cmd == 'settings':
         print(ds.settings.to_string(index=False)); return 0

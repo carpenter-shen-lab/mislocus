@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
-from .data import BATCHES, Dataset, crops, load, standard_metadata, training_split  # noqa: F401
+from .data import BATCHES, HF_REPO, Dataset, crops, download, load, standard_metadata, training_split  # noqa: F401
 from .features import prepare  # noqa: F401
 
 __version__ = '0.1.0'

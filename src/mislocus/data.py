@@ -1,13 +1,15 @@
 """The MisLocus dataset: settings, per-cell features, released scores, variant cohort, labels, splits and crops.
 
-The dataset folder is found through ``MISLOCUS_DATA`` (or ``load(path)``). Its layout is described in its README.md:
-features/<representation>/<batch>.parquet with features/settings.yaml and columns.json, manifest/ (variants, wells, the
-paper's variant cohort, held-out genes), labels/, hpa/, models/, results/scores/<task>/<setting>/.
+The dataset folder is found through ``load(path)``, ``MISLOCUS_DATA``, or ``~/.cache/mislocus/data`` (populated by
+``download()`` or ``mislocus download``). Its layout is described in its README.md: features/<representation>/<batch>.parquet
+with features/settings.yaml and columns.json, manifest/ (variants, wells, the paper's variant cohort, held-out genes),
+labels/, hpa/, models/ (split and run metadata JSONs only, no model weights), results/scores/<task>/<setting>/.
 """
 from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterable
 from functools import cached_property
 from pathlib import Path
 
@@ -15,11 +17,32 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
+HF_REPO = 'carpenter-shen-lab/MisLocus'
+CORE_PATTERNS = [
+    'README.md',
+    'LICENSE',
+    'PROVENANCE.tsv',
+    'features/settings.yaml',
+    'features/columns.json',
+    'manifest/**',
+    'labels/**',
+    'hpa/**',
+    'intensity/**',
+    'results/**',
+    'scripts/**',
+    'models/**/validation_ids.json',
+    'models/**/class_index.json',
+]
 BATCHES = ['2024_01_23_Batch_7', '2024_02_06_Batch_8', '2025_01_27_Batch_13', '2025_01_28_Batch_14', '2025_03_17_Batch_15',
            '2025_03_17_Batch_16']
 # columns every per-cell feature table needs for scoring (CellProfiler tables use Metadata_Well for the well position)
 METADATA = ['Metadata_Plate', 'Metadata_well_position', 'Metadata_plate_map_name', 'Metadata_symbol', 'Metadata_gene_allele',
             'Metadata_node_type', 'Metadata_Control', 'Metadata_ImageNumber']
+
+
+def _default_data_dir() -> Path:
+    env = os.environ.get('MISLOCUS_DATA')
+    return Path(env) if env else Path.home() / '.cache' / 'mislocus' / 'data'
 
 
 class Dataset:
@@ -55,7 +78,12 @@ class Dataset:
 
     def features(self, setting: str, batch: str, columns: str = 'setting') -> pl.DataFrame:
         """Per-cell table of one batch: metadata + the setting's columns (``columns='all'`` keeps every column)."""
-        frame = pl.read_parquet(self.root / self.registry[setting]['features'].replace('<batch>', batch))
+        parquet_path = self.root / self.registry[setting]['features'].replace('<batch>', batch)
+        if not parquet_path.is_file():
+            raise FileNotFoundError(
+                f'Feature table not found: {parquet_path}. Fetch it with: mislocus download --features {setting}'
+            )
+        frame = pl.read_parquet(parquet_path)
         frame = standard_metadata(frame, batch)
         if columns == 'setting':
             frame = frame.select([c for c in frame.columns if c.startswith('Metadata_')] + self.columns(setting, batch))
@@ -128,12 +156,101 @@ def standard_metadata(frame: pl.DataFrame, batch: str | None = None) -> pl.DataF
     return frame
 
 
-def load(path: str | Path | None = None) -> Dataset:
-    """Open the dataset folder (default ``MISLOCUS_DATA``)."""
-    path = path or os.environ.get('MISLOCUS_DATA')
-    if not path:
-        raise ValueError('set MISLOCUS_DATA to the dataset folder or pass load(path)')
-    return Dataset(path)
+def _resolve_feature_patterns(dest: Path, names: Iterable[str], *, repo_id: str, revision: str | None) -> list[str]:
+    import huggingface_hub
+    import yaml
+
+    settings_file = dest / 'features' / 'settings.yaml'
+    if not settings_file.is_file():
+        huggingface_hub.snapshot_download(
+            repo_id=repo_id,
+            repo_type='dataset',
+            revision=revision,
+            local_dir=str(dest),
+            allow_patterns=['features/settings.yaml'],
+        )
+    setting_to_dir: dict[str, str] = {}
+    if settings_file.is_file():
+        doc = yaml.safe_load(settings_file.read_text()) or {}
+        for entry in doc.get('settings', []):
+            feat = entry.get('features')
+            if feat:
+                setting_to_dir[entry['setting']] = Path(feat).parent.as_posix()
+    patterns: list[str] = []
+    for name in names:
+        if name in setting_to_dir:
+            pat = f'{setting_to_dir[name]}/**'
+        else:
+            raw = name.strip('/')
+            if raw.startswith('features/'):
+                raw = raw[len('features/'):]
+            pat = f'features/{raw}/**'
+        if pat not in patterns:
+            patterns.append(pat)
+    return patterns
+
+
+def download(
+    dest: str | Path | None = None,
+    *,
+    features: bool | str | Iterable[str] = False,
+    crops: bool | str | Iterable[str] = False,
+    repo_id: str = HF_REPO,
+    revision: str | None = None,
+) -> Path:
+    """Download the MisLocus dataset (core by default) from Hugging Face.
+
+    Default destination is ``dest`` -> ``$MISLOCUS_DATA`` -> ``~/.cache/mislocus/data``.
+    Pass ``features=True`` or a list of setting/directory names to also fetch feature tables, and
+    ``crops=True`` or a list of batch names to also fetch single-cell crops.
+    """
+    import huggingface_hub
+
+    target = Path(dest) if dest is not None else _default_data_dir()
+    patterns = list(CORE_PATTERNS)
+
+    if features is True:
+        patterns.append('features/**')
+    elif features:
+        feat_items = [features] if isinstance(features, str) else list(features)
+        for pat in _resolve_feature_patterns(target, feat_items, repo_id=repo_id, revision=revision):
+            if pat not in patterns:
+                patterns.append(pat)
+
+    if crops is True:
+        patterns.append('single_cell_crops/**')
+    elif crops:
+        crop_items = [crops] if isinstance(crops, str) else list(crops)
+        for batch in crop_items:
+            pat = f'single_cell_crops/{batch.strip("/")}/**'
+            if pat not in patterns:
+                patterns.append(pat)
+
+    huggingface_hub.snapshot_download(
+        repo_id=repo_id,
+        repo_type='dataset',
+        revision=revision,
+        local_dir=str(target),
+        allow_patterns=patterns,
+    )
+    return target
+
+
+def load(path: str | Path | None = None, *, download: bool = False, **kwargs) -> Dataset:
+    """Open the dataset folder (``path`` -> ``$MISLOCUS_DATA`` -> ``~/.cache/mislocus/data``).
+
+    If the folder is missing and ``download=True``, downloads the dataset there first.
+    """
+    target = Path(path) if path else _default_data_dir()
+    if not (target / 'features' / 'settings.yaml').is_file():
+        if download:
+            target = globals()['download'](target, **kwargs)
+        else:
+            raise FileNotFoundError(
+                f'MisLocus dataset not found at {target}. '
+                'Run `mislocus download`, pass `ml.load(download=True)`, or set `MISLOCUS_DATA`.'
+            )
+    return Dataset(target)
 
 
 def training_split(ds: Dataset, protocol: str = 'standard') -> dict:

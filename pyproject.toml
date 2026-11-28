@@ -2,13 +2,18 @@
 name = "mislocus"
 version = "0.1.0"
 description = "Benchmark protein-localization representations on missense variants (MisLocus)"
+license = "BSD-3-Clause"
 requires-python = ">=3.12"
 dependencies = ["numpy>=1.26,<2", "polars>=1.39", "pandas>=2", "pyarrow>=14", "scipy>=1.11", "scikit-learn>=1.4",
-                "xgboost>=2", "copairs==0.5.4", "duckdb>=1", "pyyaml>=6"]
+                "xgboost>=2", "copairs==0.5.4", "duckdb>=1", "pyyaml>=6", "huggingface_hub>=0.24"]
 
 [project.optional-dependencies]
-crops = ["huggingface_hub>=0.24"]
 prepare = ["pycytominer>=1"]
+
+[project.urls]
+Repository = "https://github.com/carpenter-shen-lab/mislocus"
+Paper = "https://github.com/carpenter-shen-lab/mislocus-paper"
+Dataset = "https://huggingface.co/datasets/carpenter-shen-lab/MisLocus"
 
 [project.scripts]
 mislocus = "mislocus.cli:main"
@@ -32,6 +37,7 @@ scipy = "1.17.1.*"
 scikit-learn = "1.8.0.*"
 duckdb = "1.5.2.*"
 pyyaml = ">=6"
+huggingface_hub = ">=0.24"
 pytest = ">=8"
 
 [tool.pixi.pypi-dependencies]
