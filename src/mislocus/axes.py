@@ -1,4 +1,4 @@
-"""The seven axes on per-batch scores of a family of settings, with the paper's statistics.
+"""Evaluate all benchmark metrics (detection, clinical/predictor agreement, visual validation, HPA) on per-batch scores with the paper's statistics.
 
 Input: for each setting and task (xgb, pa) its per-batch score and control tables (``detect.score_xgb`` /
 ``retrieve.score_pa`` output, or the released ``results/scores``), and for HPA its display and query-AP tables. Output: one
@@ -61,7 +61,7 @@ def _within(y_by_allele: dict, alleles, values, settings, n_perm=2000):
 def task_axes(task: str, scores: dict[str, list[pl.DataFrame]], controls: dict[str, list[pl.DataFrame]], *, mask: pl.DataFrame,
               annotations: pl.DataFrame, expert: pd.DataFrame | None = None, blinded: pd.DataFrame | None = None,
               rng: np.random.Generator | None = None) -> pd.DataFrame:
-    """Axes 1-5 and 7 for one task. ``scores``/``controls``: {setting: per-batch frames}; the setting name is the identity."""
+    """All non-HPA evaluation axes for one task. ``scores``/``controls``: {setting: per-batch frames}; the setting name is the identity."""
     settings = list(scores)
     channel = lambda f: f.with_columns(channel=pl.lit('-'))  # noqa: E731
     sc = [channel(f.with_columns(representation=pl.lit(s))) for s in settings for f in scores[s]]

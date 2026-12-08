@@ -1,4 +1,4 @@
-"""Axis 1, supervised detection: one XGBoost classifier per variant/reference pair, trained on plates T1-T3, tested on T4.
+"""Detection (Axis 1), supervised: one XGBoost classifier per variant/reference pair, trained on plates T1-T3, tested on T4.
 
 Same numerics as the paper (protocol v2): pairs of >= 50 cells, folds that train on at least two of T1/T2/T3 (each at most once)
 and test on T4, classifiers with >= 50 training and >= 10 test cells and class imbalance <= 100, allele score = mean T4 AUROC of

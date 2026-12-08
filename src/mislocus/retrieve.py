@@ -1,4 +1,4 @@
-"""Axis 2, unsupervised retrieval (phenotypic activity, PA): cosine mAP of a variant's site profiles against its gene's reference.
+"""Detection (Axis 1), unsupervised retrieval (phenotypic activity, PA): cosine mAP of a variant's site profiles against its gene's reference.
 
 Same numerics as the paper: per-site (FOV) medians of cells; positives = the variant's sites on other plates, negatives = the
 same gene's reference (disease_wt) sites on the same plate; queries = the variant's T4 sites that have such references;

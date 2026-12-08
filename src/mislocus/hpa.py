@@ -1,4 +1,4 @@
-"""Axis 6, reference localization: do the reference (wild-type) proteins' profiles retrieve proteins with the same Human
+"""Reference localization (Axis 3): do the reference (wild-type) proteins' profiles retrieve proteins with the same Human
 Protein Atlas location? Per gene, the median of its T4 reference cells; multilabel cosine AP (copairs) with HPA locations of
 reliability >= 1; 10,000-draw null (seed 42), BH per channel; locations with >= 3 measured genes are shown, with per-location
 normalized mAP floored at 0. Summary: mean over shown locations with a gene-bootstrap 95% CI (2,000 draws, seed 0) and the

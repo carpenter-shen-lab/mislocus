@@ -3,7 +3,7 @@
     import mislocus as ml
     ds = ml.load()                                   # the dataset folder (MISLOCUS_DATA)
     feats = ml.embed(ds, my_model_fn, crops='crops/') # optional: your model -> per-cell features
-    scores = ml.score(feats, name='my-model')        # axes 1, 2, 6 per batch (XGBoost, retrieval, HPA)
+    scores = ml.score(feats, name='my-model')        # detection, retrieval, and HPA localization per batch
     res = ml.evaluate(scores, ds)                    # every axis, next to the paper's settings
     ml.compare(res, ml.paper_results(ds))            # your row in the paper's tables
 """
@@ -18,7 +18,7 @@ import polars as pl
 from .data import BATCHES, HF_REPO, Dataset, crops, download, load, standard_metadata, training_split  # noqa: F401
 from .features import prepare  # noqa: F401
 
-__version__ = '0.1.0'
+__version__ = '1.0.1'
 TASKS = ('xgb', 'pa')
 
 
