@@ -8,7 +8,7 @@ proteins and **1,291** missense variants across **282** genes; **1,055** paired 
 
 - Code: [carpenter-shen-lab/mislocus](https://github.com/carpenter-shen-lab/mislocus) (BSD-3-Clause)
 - Paper code: [carpenter-shen-lab/mislocus-paper](https://github.com/carpenter-shen-lab/mislocus-paper)
-- Dataset: [carpenter-shen-lab/MisLocus](https://huggingface.co/datasets/carpenter-shen-lab/MisLocus) on Hugging Face (CC-BY-4.0)
+- Dataset: [carpenter-shen-lab/MisLocus](https://huggingface.co/datasets/carpenter-shen-lab/MisLocus) on Hugging Face (CC-BY-4.0; DOI: [10.57967/hf/12495](https://doi.org/10.57967/hf/12495), revision `885881188b449f5b71aeda8ea22a9163b40c91a2`)
 - Guides: [docs/workflows.md](docs/workflows.md) (end-to-end recipes) · [docs/metrics.md](docs/metrics.md) (metric definitions)
 
 ## 1. Install and download data
