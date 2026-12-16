@@ -165,9 +165,9 @@ for allele_dir in sorted(p for p in batch_dir.iterdir() if p.is_dir()):
 1. **Lightweight custom ViT notebook (`mislocus`)**: [notebooks/train_example.ipynb](../notebooks/train_example.ipynb) walks through `ml.training_split(ds, "standard")` and `ml.training_split(ds, "heldout_genes")` end-to-end with PyTorch on extracted crops (`MISLOCUS_CROPS=crops/ pixi run -e example notebook`).
 2. **Paper-exact model training & frozen feature extraction (`carpenter-shen-lab/mislocus-paper`)**:
    - **SubCell ViT / MAE fine-tuning**:
-     - Download pre-trained HPA weights via `pipeline/00b_download_subcell_weights.py`.
-     - Train using `configs/subcell_finetune_vit_s42.yaml` or `configs/subcell_finetune_mae_s42.yaml` with `pipeline/08c_train_subcell_finetune.py` (`torchrun --nproc_per_node=2 pipeline/08c_train_subcell_finetune.py -c configs/subcell_finetune_mae_s42.yaml`).
-     - Extract embeddings via `pipeline/08d_extract_subcell_finetune_embeddings.py`.
+     - Download pre-trained HPA weights via `pipeline/00b_download_subcell_weights.py` and run preflight via `pipeline/08a_prepare_subcell.py`.
+     - Train using `configs/subcell_allele_v2/subcell_finetune_vit_s42.yaml` or `configs/subcell_allele_v2/subcell_finetune_mae_s42.yaml` with `pipeline/08c_train_subcell_allele_v2.py` (`torchrun --nproc_per_node=2 pipeline/08c_train_subcell_allele_v2.py -c configs/subcell_allele_v2/subcell_finetune_mae_s42.yaml`).
+     - Extract embeddings via `pipeline/08d_extract_subcell_allele_v2.py`.
    - **Cytoself VQ-VAE training**: `pipeline/07b_train_cytoself.py` and `pipeline/07d_infer_cytoself_embeddings.py`.
    - **Frozen MorphEM / DINOv3 extraction**: `pipeline/08b_extract_vit_embeddings.py` and `pipeline/08e_extract_dino_embeddings.py`.
 

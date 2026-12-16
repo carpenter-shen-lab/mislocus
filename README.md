@@ -13,7 +13,7 @@ proteins and **1,291** missense variants across **282** genes; **1,055** paired 
 
 ## 1. Install and download data
 
-Requires `pixi >= 0.60` (lockfile v7):
+Requires `pixi >= 0.68` (tested on `0.68.1`, lockfile v7):
 
 ```bash
 pixi install                              # add `-e gpu` for XGBoost on CUDA, as the paper used
@@ -76,7 +76,7 @@ results = ml.evaluate(scores, ds)                       # standard protocol agai
 ml.compare(results)                                     # your row alongside the paper's 23 settings
 ```
 
-From the command line: `mislocus evaluate --features 'my/{batch}.parquet' --name my-model`.
+From the command line: `mislocus evaluate --features 'my/{batch}.parquet' --name my-model` (add `--prepare` for normalization/QC, plus `--decorrelate` for the paper's single-pass correlation filter).
 
 ### The three evaluation protocols
 

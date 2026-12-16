@@ -17,7 +17,11 @@ import polars as pl
 
 def prepare(frame: pl.DataFrame, *, min_cells_per_well: int = 20, nan_cells: int = 100, clip: float = 100.0,
             std_epsilon: float = 1e-6, decorrelate: bool = False) -> pl.DataFrame:
-    """One batch of raw per-cell embeddings (Metadata_* columns + feature columns) -> prepared features."""
+    """One batch of raw per-cell embeddings (Metadata_* columns + feature columns) -> prepared features.
+
+    ``decorrelate=False`` (default) runs well/feature QC, RobustMAD normalization, and clipping only;
+    ``decorrelate=True`` also applies the paper's single-pass correlation filtering (``pipeline/06_preprocess_profiles.py``).
+    """
     meta = [c for c in frame.columns if c.startswith('Metadata_')]
     well = 'Metadata_Well' if 'Metadata_Well' in frame.columns else 'Metadata_well_position'
     frame = frame.filter(pl.len().over('Metadata_Plate', well) >= min_cells_per_well)

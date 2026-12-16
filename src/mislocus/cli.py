@@ -31,7 +31,8 @@ def main(argv=None) -> int:
     ev.add_argument('--name', default='my-features')
     ev.add_argument('--batches', nargs='+', default=ml.BATCHES)
     ev.add_argument('--backend', choices=['cpu', 'gpu'], default='cpu')
-    ev.add_argument('--prepare', action='store_true', help='apply the paper embedding recipe first (mislocus.prepare)')
+    ev.add_argument('--prepare', action='store_true', help="apply embedding normalization/QC (add --decorrelate for the paper's correlation filter)")
+    ev.add_argument('--decorrelate', action='store_true', help='also run single-pass correlation filtering when --prepare is set, matching the paper embedding recipe')
     ev.add_argument('--expert', help='localization_labels.csv from labels/expert/derive_expert_labels.py')
     ev.add_argument('--out', type=Path, default=Path('mislocus-results'))
     sub.add_parser('paper', help="print the paper's values")
@@ -51,7 +52,7 @@ def main(argv=None) -> int:
         print(ml.paper_results(ds).to_string(index=False)); return 0
     feats = {b: pl.read_parquet(a.features.format(batch=b)) for b in a.batches}
     if a.prepare:
-        feats = {b: ml.prepare(f) for b, f in feats.items()}
+        feats = {b: ml.prepare(f, decorrelate=a.decorrelate) for b, f in feats.items()}
     scores = ml.score(feats, name=a.name, backend=a.backend, ds=ds)
     res = ml.evaluate(scores, ds, expert=a.expert)
     a.out.mkdir(parents=True, exist_ok=True)
