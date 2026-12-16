@@ -18,7 +18,7 @@ import polars as pl
 from .data import BATCHES, HF_REPO, Dataset, crops, download, load, standard_metadata, training_split  # noqa: F401
 from .features import prepare  # noqa: F401
 
-__version__ = '1.0.1'
+__version__ = '1.0.2'
 TASKS = ('xgb', 'pa')
 
 
@@ -69,8 +69,15 @@ def score(features: dict[str, pl.DataFrame], *, name: str = 'features', columns:
             s.append(r['scores']); c.append(r['controls'])
         out[task] = (s, c)
     if 'hpa' in tasks and not match:
-        pooled = pl.concat([standard_metadata(f, b) for b, f in features.items()], how='diagonal_relaxed')
-        cols = columns or [x for x in pooled.columns if not x.startswith('Metadata_')]
+        frames = [standard_metadata(f, b) for b, f in features.items()]
+        if columns is None:
+            common = set.intersection(*({x for x in f.columns if not x.startswith('Metadata_')} for f in frames)) if frames else set()
+            cols = sorted(common)
+            if not cols:
+                raise ValueError('no common feature columns across batches for HPA scoring')
+        else:
+            cols = list(columns)
+        pooled = pl.concat([f.select([c for c in f.columns if c.startswith('Metadata_')] + cols) for f in frames], how='diagonal_relaxed')
         r = hpa.score_hpa(pooled, {'-': cols}, ds.hpa_annotation(), workers=workers)['-']
         out['hpa'] = (r['scores'].filter(pl.col('measured_gene_count') >= 3).to_pandas(), r['query_ap'])
     return out

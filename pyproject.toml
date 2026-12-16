@@ -1,6 +1,6 @@
 [project]
 name = "mislocus"
-version = "1.0.1"
+version = "1.0.2"
 description = "Benchmark protein-localization representations on missense variants (MisLocus)"
 license = "BSD-3-Clause"
 requires-python = ">=3.12"

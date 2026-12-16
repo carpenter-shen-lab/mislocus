@@ -13,6 +13,8 @@ proteins and **1,291** missense variants across **282** genes; **1,055** paired 
 
 ## 1. Install and download data
 
+Requires `pixi >= 0.60` (lockfile v7):
+
 ```bash
 pixi install                              # add `-e gpu` for XGBoost on CUDA, as the paper used
 pixi run mislocus download                # core download: scores, manifests, labels, intensity, metadata
@@ -103,15 +105,17 @@ is the substring before the first underscore (`<GENE>` for WT or `<GENE>_<varian
 - **Quick-start PyTorch ViT example**: [notebooks/train_example.ipynb](notebooks/train_example.ipynb) (`MISLOCUS_CROPS=crops/ pixi run -e example notebook`, requires GPU).
 - **Full paper training & extraction pipelines** ([carpenter-shen-lab/mislocus-paper](https://github.com/carpenter-shen-lab/mislocus-paper)):
   - SubCell pre-trained weights: `pipeline/00b_download_subcell_weights.py`
-  - SubCell fine-tuning (ViT contrastive & MAE multitask): `pipeline/08c_train_subcell_finetune.py`
+  - SubCell fine-tuning (ViT contrastive & MAE multitask): `pipeline/08c_train_subcell_allele_v2.py`
   - Cytoself VQ-VAE training: `pipeline/07b_train_cytoself.py`
   - Frozen MorphEM & DINOv3 extraction: `pipeline/08b_extract_vit_embeddings.py`, `pipeline/08e_extract_dino_embeddings.py`
 - **Downstream analyses**: see [docs/workflows.md](docs/workflows.md) for variant stratification by clinical/structural annotations (`ds.alleles`), confound inspection (`ds.confound_scores()`, `ds.intensity()`), and crop visualization (`ml.crops()`).
 
 ## Exactness
 
-On the paper's own features and scores, `mislocus` reproduces the paper's tables identically (`pixi run test`). XGBoost is
-bit-identical on CUDA (`-e gpu`) with the pinned versions and near-identical on CPU.
+On the paper's own features and scores, `mislocus` reproduces the paper's tables identically
+(`MISLOCUS_DATA=/path/to/mislocus-data pixi run test` runs the full dataset-backed equivalence & smoke test suite;
+without `MISLOCUS_DATA`, only offline unit tests run and data-backed tests skip). XGBoost is bit-identical on CUDA
+(`-e gpu`) with the pinned versions and near-identical on CPU.
 
 ## License
 
