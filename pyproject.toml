@@ -14,7 +14,7 @@ prepare = ["pycytominer>=1"]
 Repository = "https://github.com/carpenter-shen-lab/mislocus"
 Paper = "https://github.com/carpenter-shen-lab/mislocus-paper"
 Dataset = "https://huggingface.co/datasets/carpenter-shen-lab/MisLocus"
-Dataset-DOI = "https://doi.org/10.57967/hf/12495"
+Dataset-DOI = "https://doi.org/10.57967/hf/12509"
 
 [project.scripts]
 mislocus = "mislocus.cli:main"

@@ -18,7 +18,7 @@ import pandas as pd
 import polars as pl
 
 HF_REPO = 'carpenter-shen-lab/MisLocus'
-HF_REVISION = '885881188b449f5b71aeda8ea22a9163b40c91a2'
+HF_REVISION = '4fc15bcdfb77e47f8a037b0deb3ca3413ab0e481'
 CORE_PATTERNS = [
     'README.md',
     'LICENSE',

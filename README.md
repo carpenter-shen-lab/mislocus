@@ -8,7 +8,7 @@ proteins and **1,291** missense variants across **282** genes; **1,055** paired 
 
 - Code: [carpenter-shen-lab/mislocus](https://github.com/carpenter-shen-lab/mislocus) (BSD-3-Clause)
 - Paper code: [carpenter-shen-lab/mislocus-paper](https://github.com/carpenter-shen-lab/mislocus-paper)
-- Dataset: [carpenter-shen-lab/MisLocus](https://huggingface.co/datasets/carpenter-shen-lab/MisLocus) on Hugging Face (DOI: [10.57967/hf/12495](https://doi.org/10.57967/hf/12495), revision `mislocus.HF_REVISION`)
+- Dataset: [carpenter-shen-lab/MisLocus](https://huggingface.co/datasets/carpenter-shen-lab/MisLocus) on Hugging Face (DOI: [10.57967/hf/12509](https://doi.org/10.57967/hf/12509), revision `mislocus.HF_REVISION`)
 - Guides: [docs/workflows.md](docs/workflows.md) (end-to-end recipes) · [docs/metrics.md](docs/metrics.md) (metric definitions)
 
 ## 1. Install and download data
@@ -17,7 +17,7 @@ Requires `pixi >= 0.68` (tested on `0.68.1`, lockfile v7):
 
 ```bash
 pixi install --locked
-export HF_SHA=885881188b449f5b71aeda8ea22a9163b40c91a2
+export HF_SHA=4fc15bcdfb77e47f8a037b0deb3ca3413ab0e481
 export MISLOCUS_DATA="$HOME/.cache/mislocus/$HF_SHA"
 pixi run --locked mislocus download --revision "$HF_SHA"
 ```
