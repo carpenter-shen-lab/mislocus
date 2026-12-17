@@ -11,7 +11,8 @@ every setting is compared on the same variants. Variants are nested in genes. Fo
   training plates from T1–T3, at least 50 training cells and 10 T4 test cells, with both classes in each split.
   Training excludes class ratios above 100:1. We aggregate only folds at or below 5:1 for both variants and controls.
   The variant score is the mean held-out AUROC over eligible classifiers.
-- **Retrieval (`pa`)** requires at least 50 cells per variant. We normalize site-level retrieval mAP against
+- **Retrieval (`pa`)** requires at least 50 cells per variant. We normalize site-level retrieval mAP analytically
+  against expected random-ranking precision (`copairs` `mAP_norm`), and estimate empirical p-values from
   10,000 permutations for variants and 1,000 for leave-one-well-out controls (seed 42). Benjamini–Hochberg (BH)
   correction groups variants within each batch and setting. The evaluator scores each control separately, so
   its adjusted p-value equals its raw p-value. A PA hit also requires an adjusted p-value below 0.05.
