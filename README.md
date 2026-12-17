@@ -8,7 +8,7 @@ proteins and **1,291** missense variants across **282** genes; **1,055** paired 
 
 - Code: [carpenter-shen-lab/mislocus](https://github.com/carpenter-shen-lab/mislocus) (BSD-3-Clause)
 - Paper code: [carpenter-shen-lab/mislocus-paper](https://github.com/carpenter-shen-lab/mislocus-paper)
-- Dataset: [carpenter-shen-lab/MisLocus](https://huggingface.co/datasets/carpenter-shen-lab/MisLocus) on Hugging Face (CC-BY-4.0; DOI: [10.57967/hf/12495](https://doi.org/10.57967/hf/12495), revision `885881188b449f5b71aeda8ea22a9163b40c91a2`)
+- Dataset: [carpenter-shen-lab/MisLocus](https://huggingface.co/datasets/carpenter-shen-lab/MisLocus) on Hugging Face (DOI: [10.57967/hf/12495](https://doi.org/10.57967/hf/12495), revision `mislocus.HF_REVISION`)
 - Guides: [docs/workflows.md](docs/workflows.md) (end-to-end recipes) · [docs/metrics.md](docs/metrics.md) (metric definitions)
 
 ## 1. Install and download data
@@ -16,28 +16,36 @@ proteins and **1,291** missense variants across **282** genes; **1,055** paired 
 Requires `pixi >= 0.68` (tested on `0.68.1`, lockfile v7):
 
 ```bash
-pixi install                              # add `-e gpu` for XGBoost on CUDA, as the paper used
-pixi run mislocus download                # core download: scores, manifests, labels, intensity, metadata
+pixi install --locked
+export HF_SHA=885881188b449f5b71aeda8ea22a9163b40c91a2
+export MISLOCUS_DATA="$HOME/.cache/mislocus/$HF_SHA"
+pixi run --locked mislocus download --revision "$HF_SHA"
 ```
 
-The core download lands in `~/.cache/mislocus/data` (or `$MISLOCUS_DATA` if set) and is sufficient for `ml.load()`,
-`ml.paper_results()`, `ml.compare()`, `ml.score()`, and `ml.evaluate()`. Add per-cell feature tables or single-cell crops when needed:
+The core download (about 860 MB) includes the released scores, labels, manifests, intensity baselines and metadata.
+Use it to evaluate existing scores. To rescore a representation, add its feature tables or provide your own features.
+For CUDA XGBoost, install the GPU environment with `pixi install --locked -e gpu`.
+
+`ml.download()` pins the official dataset to `ml.HF_REVISION`. An explicit revision overrides the pin.
+Custom repositories use their own default branch. Use a separate directory for each revision.
+`ml.load()` opens existing files without checking their revision. Without `MISLOCUS_DATA` the default is `~/.cache/mislocus/data`.
 
 ```bash
-pixi run mislocus download --features sc-ft-vit cellprofiler-all
-pixi run mislocus download --crops 2025_03_17_Batch_15
+pixi run --locked mislocus download --revision "$HF_SHA" --features sc-ft-vit cellprofiler-all
+pixi run --locked mislocus download --revision "$HF_SHA" --crops 2025_03_17_Batch_15
 ```
 
-Pass `--all-features` or `--all-crops` to pull everything, or call `ml.load(download=True)` from Python.
+Pass `--all-features` or `--all-crops` to pull everything, or use `ml.download(revision=ml.HF_REVISION, features=["sc-ft-vit"])` in Python.
 
-> **Extracting single-cell crops:** Downloaded crops under `single_cell_crops/<batch>/` (or the 2-gene `sample/<batch>/` bundle)
-> are per-allele `.tar.gz` archives. Extract them before calling `ml.crops()` or `ml.embed()`:
+> **Extracting single-cell crops.** Each batch under `single_cell_crops/` contains shards with multiple alleles.
+> The following command extracts the Batch 15 shards downloaded above into a new directory.
+> The inspection sample uses separate per-allele archives under `sample/`.
 >
 > ```bash
-> python $MISLOCUS_DATA/scripts/make_crops.py extract --local $MISLOCUS_DATA --output crops/ --batch 2025_03_17_Batch_15
+> pixi run --locked python "$MISLOCUS_DATA/scripts/make_crops.py" extract --revision "$HF_SHA" --local "$MISLOCUS_DATA" --output crops/ --batch 2025_03_17_Batch_15
 > ```
 >
-> Omit `--local $MISLOCUS_DATA` to stream shards directly from Hugging Face.
+> Keep `--local` to extract the shards you downloaded. The release script checks their SHA-256 digests.
 
 The expert labels are derived from a copyrighted table: run `$MISLOCUS_DATA/labels/expert/derive_expert_labels.py` once and set
 `MISLOCUS_EXPERT_LABELS`. Without it, the expert columns are left empty.
@@ -60,11 +68,17 @@ hpa_loc, hpa_mean = ds.hpa_scores("sc-ft-vit")          # HPA localization retri
 feats = ds.features("sc-ft-vit", "2025_03_17_Batch_15") # per-cell features (requires `--features`)
 ```
 
-Rich variant annotations (`ds.alleles`, including ClinVar, AlphaMissense/ESM-1b/REVEL/MutPred2, pLDDT/RSA, and UniProt domains),
+For the two- and three-channel fine-tuned SubCell models, `ml.paper_results(ds)` leaves `hit_rate`, `score_pooled`, and
+`control_units` blank for both tasks. Use `ml.evaluate(None, ds)` to compute them from the released scores.
+
+Rich variant annotations (`ds.alleles`, including ClinVar, AlphaMissense/ESM-1b/REVEL/MutPred, pLDDT/RSA, and UniProt domains),
 well summaries (`ds.wells`), blinded visual calls (`ds.blinded`), expert labels (`ds.expert()`), and per-cell channel intensity
 tables (`ds.intensity(batch)`) are also directly exposed on `ds`. See [docs/workflows.md](docs/workflows.md) for runnable analysis examples.
 
 ## 3. Evaluate your own representation
+
+The full comparison below assumes you have extracted all six batches. For the Batch 15 example above,
+pass `batches=["2025_03_17_Batch_15"]` to `ml.embed()` to inspect embeddings for that batch alone.
 
 ```python
 import mislocus as ml
@@ -119,5 +133,10 @@ without `MISLOCUS_DATA`, only offline unit tests run and data-backed tests skip)
 
 ## License
 
-Code in this repository is licensed under BSD-3-Clause (see [LICENSE](LICENSE)). The MisLocus dataset on Hugging Face is
-licensed under CC-BY-4.0.
+The [BSD-3-Clause license](LICENSE) covers the code. MisLocus contributors license their
+original data under CC BY 4.0. Third-party data retain their own terms. In particular,
+`manifest/alleles.parquet` and `labels/variant_annotations.parquet` contain annotations from
+[dbNSFP v5.0a](https://dist.genos.us/release/dbNSFP5.0a.readme.txt) (academic branch,
+[CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)) and other sources.
+Review the [dataset notices](https://huggingface.co/datasets/carpenter-shen-lab/MisLocus/blob/main/LICENSE)
+and [upstream terms](https://www.dbnsfp.org/license/) before reuse or redistribution.

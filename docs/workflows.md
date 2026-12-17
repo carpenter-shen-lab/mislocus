@@ -51,10 +51,11 @@ gfp_var, gfp_ctrl = ds.confound_scores("sc-ft-vit", "xgb", "gfp")
 
 ### Load released per-cell features
 
-First download features for the desired setting (or `--all-features`):
+Use the same `MISLOCUS_DATA` as in the [setup](../README.md#1-install-and-download-data) and download the required settings.
 
 ```bash
-pixi run mislocus download --features sc-ft-vit cellprofiler-gfp
+HF_SHA=$(pixi run --locked python -c 'import mislocus as ml; print(ml.HF_REVISION)')
+pixi run --locked mislocus download --revision "$HF_SHA" --features sc-ft-vit cellprofiler-gfp
 ```
 
 ```python
@@ -69,11 +70,14 @@ feats = {b: ds.features("sc-ft-vit", b) for b in ml.BATCHES}
 
 ## 2. Single-Cell Crops Extraction and Embedding
 
-Downloaded single-cell crops under `single_cell_crops/` (or `sample/`) are stored as per-allele `.tar.gz` shards. Extract them once into `<crop_dir>/<batch>/<allele>/` (containing `metadata.parquet`, `dna.npy`, `agp.npy`, `mito.npy`, `gfp.npy`):
+Download the Batch 13 shards and extract them into a new directory. Each allele gets
+`metadata.parquet` and four channel arrays. The separate `sample/` download contains
+individual allele archives and is outside the shard extractor’s input layout.
 
 ```bash
-# Stream from Hugging Face or extract from a local mirror ($MISLOCUS_DATA)
-python $MISLOCUS_DATA/scripts/make_crops.py extract --local $MISLOCUS_DATA --output crops/ --batch 2025_01_27_Batch_13
+HF_SHA=$(pixi run --locked python -c 'import mislocus as ml; print(ml.HF_REVISION)')
+pixi run --locked mislocus download --revision "$HF_SHA" --crops 2025_01_27_Batch_13
+pixi run --locked python "$MISLOCUS_DATA/scripts/make_crops.py" extract --revision "$HF_SHA" --local "$MISLOCUS_DATA" --output crops-b13/ --batch 2025_01_27_Batch_13
 ```
 
 Iterate over crops or pass a PyTorch / NumPy feature extractor to `ml.embed()`:
@@ -81,19 +85,23 @@ Iterate over crops or pass a PyTorch / NumPy feature extractor to `ml.embed()`:
 ```python
 # Direct crop iterator: yields (metadata: pl.DataFrame, img: np.ndarray of shape (N, 4, 128, 128))
 # Channel axis order is always (DNA, AGP, Mito, GFP)
-for meta, img in ml.crops("crops/", "2025_01_27_Batch_13", alleles=["RHO", "RHO_Arg135Leu"]):
-    print(meta["Metadata_gene_allele"][0], img.shape, img.dtype)
+batch = "2025_01_27_Batch_13"
+for allele in ["RHO", "RHO_Arg135Leu"]:
+    for meta, img in ml.crops("crops-b13/", batch, alleles=[allele]):
+        print(allele, img.shape, img.dtype)
 
-# Compute per-cell embeddings across batches for benchmarking
+# Compute embeddings for the extracted batch
 def my_model(batch_imgs):
     # batch_imgs: numpy array (B, 4, 128, 128) in DNA, AGP, Mito, GFP order
     # Return (B, D) numpy array of features
     return batch_imgs.mean(axis=(2, 3))
 
-feats = ml.embed(ds, my_model, crops="crops/", batch_size=512, prefix="emb_")
+feats_b13 = ml.embed(ds, my_model, crops="crops-b13/", batches=[batch], batch_size=512, prefix="emb_")
 ```
 
-If you bring external per-cell parquet tables, standardize them cleanly with:
+For the full comparison in section 3, use `feats` from section 1 or extract all six batches
+into a fresh `crops/` directory and run `feats = ml.embed(ds, my_model, crops="crops/")`.
+For external per-cell Parquet tables, standardize each batch with
 
 ```python
 # Standardize Metadata_* columns and apply paper QC / clipping / zero-variance filtering
@@ -149,12 +157,12 @@ Filtering crop metadata inside a custom PyTorch `Dataset` (each crop folder is n
 from pathlib import Path
 
 excluded = set(ho_split["exclude_genes"])
-batch_dir = Path("crops") / "2025_01_27_Batch_13"
+batch_dir = Path("crops-b13") / "2025_01_27_Batch_13"
 for allele_dir in sorted(p for p in batch_dir.iterdir() if p.is_dir()):
     gene = allele_dir.name.split("_", 1)[0]
     if gene in excluded:
         continue  # skip held-out genes during training and validation
-    meta, img = next(ml.crops("crops/", "2025_01_27_Batch_13", alleles=[allele_dir.name]))
+    meta, img = next(ml.crops("crops-b13/", "2025_01_27_Batch_13", alleles=[allele_dir.name]))
     plate_rep = meta["Metadata_Plate"].str.slice(-2)
     is_train = plate_rep.is_in(ho_split["train"])
     is_val = plate_rep.is_in(ho_split["val"])
@@ -191,7 +199,7 @@ var_summary = (
     )
 )
 
-# Join with ClinVar, OMIM, gnomAD, sequence predictors (AlphaMissense/ESM-1b/REVEL/MutPred2), and AlphaFold pLDDT/RSA
+# Join the ClinVar, AlphaFold and OMIM fields shown here. See metrics.md for the four predictor rules.
 alleles_unique = (
     ds.alleles.select(["symbol", "gene_variant", "clinvar_clnsig", "plddt_f32", "rsa_f32", "OMIM_disease_names"])
     .unique(subset=["gene_variant"])

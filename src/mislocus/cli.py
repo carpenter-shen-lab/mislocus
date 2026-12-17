@@ -25,7 +25,7 @@ def main(argv=None) -> int:
     dl.add_argument('--crops', nargs='+', metavar='BATCH', help='also download single-cell crops for these batches')
     dl.add_argument('--all-crops', action='store_true', help='also download all single-cell crops')
     dl.add_argument('--repo-id', default=ml.HF_REPO, help='Hugging Face dataset repository id')
-    dl.add_argument('--revision', default=None, help='Hugging Face dataset git revision')
+    dl.add_argument('--revision', default=None, help='Override the pinned MisLocus revision or the default branch of a custom repo')
     ev = sub.add_parser('evaluate', help='score per-batch features and evaluate every axis')
     ev.add_argument('--features', required=True, help="path pattern with {batch}, one parquet per batch")
     ev.add_argument('--name', default='my-features')

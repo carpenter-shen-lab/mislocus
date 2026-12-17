@@ -18,6 +18,7 @@ import pandas as pd
 import polars as pl
 
 HF_REPO = 'carpenter-shen-lab/MisLocus'
+HF_REVISION = '885881188b449f5b71aeda8ea22a9163b40c91a2'
 CORE_PATTERNS = [
     'README.md',
     'LICENSE',
@@ -163,14 +164,14 @@ def _resolve_feature_patterns(dest: Path, names: Iterable[str], *, repo_id: str,
     import yaml
 
     settings_file = dest / 'features' / 'settings.yaml'
-    if not settings_file.is_file():
-        huggingface_hub.snapshot_download(
-            repo_id=repo_id,
-            repo_type='dataset',
-            revision=revision,
-            local_dir=str(dest),
-            allow_patterns=['features/settings.yaml'],
-        )
+    # A reused destination may have a registry from another revision.
+    huggingface_hub.snapshot_download(
+        repo_id=repo_id,
+        repo_type='dataset',
+        revision=revision,
+        local_dir=str(dest),
+        allow_patterns=['features/settings.yaml'],
+    )
     setting_to_dir: dict[str, str] = {}
     if settings_file.is_file():
         doc = yaml.safe_load(settings_file.read_text()) or {}
@@ -203,11 +204,15 @@ def download(
     """Download the MisLocus dataset (core by default) from Hugging Face.
 
     Default destination is ``dest`` -> ``$MISLOCUS_DATA`` -> ``~/.cache/mislocus/data``.
+    The official dataset defaults to ``HF_REVISION``. Other repos use their own default
+    branch. Pass an explicit revision to override either default.
     Pass ``features=True`` or a list of setting/directory names to also fetch feature tables, and
     ``crops=True`` or a list of batch names to also fetch single-cell crops.
     """
     import huggingface_hub
 
+    if revision is None and repo_id == HF_REPO:
+        revision = HF_REVISION
     target = Path(dest) if dest is not None else _default_data_dir()
     patterns = list(CORE_PATTERNS)
 

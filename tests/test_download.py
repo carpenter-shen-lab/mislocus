@@ -68,7 +68,7 @@ def test_download_default_core_patterns(tmp_path, monkeypatch):
     assert calls[0] == {
         'repo_id': ml.HF_REPO,
         'repo_type': 'dataset',
-        'revision': None,
+        'revision': ml.HF_REVISION,
         'local_dir': str(out),
         'allow_patterns': list(mdata.CORE_PATTERNS),
     }
@@ -78,6 +78,27 @@ def test_download_default_core_patterns(tmp_path, monkeypatch):
     out2 = ml.download()
     assert out2 == env_dir
     assert calls[1]['local_dir'] == str(env_dir)
+
+
+def test_download_revision_and_stale_registry(tmp_path, monkeypatch):
+    import huggingface_hub
+
+    _write_minimal_dataset(tmp_path)
+    registry = tmp_path / 'features' / 'settings.yaml'
+    registry.write_text(SAMPLE_SETTINGS_YAML.replace('features/cellprofiler/', 'features/stale/'))
+    calls = []
+
+    def snapshot(**kwargs):
+        calls.append(kwargs)
+        if kwargs['allow_patterns'] == ['features/settings.yaml']:
+            registry.write_text(SAMPLE_SETTINGS_YAML)
+
+    monkeypatch.setattr(huggingface_hub, 'snapshot_download', snapshot)
+    ml.download(tmp_path, features=['cellprofiler-gfp'], revision='another-tag')
+    assert [c['revision'] for c in calls] == ['another-tag', 'another-tag']
+    assert calls[-1]['allow_patterns'][-1] == 'features/cellprofiler/**'
+    ml.download(tmp_path, repo_id='example/other')
+    assert calls[-1]['revision'] is None
 
 
 def test_download_selective_features(tmp_path, monkeypatch):
@@ -99,6 +120,7 @@ def test_download_selective_features(tmp_path, monkeypatch):
     assert out == dest
     assert len(calls) == 2
     assert calls[0]['allow_patterns'] == ['features/settings.yaml']
+    assert all(call['revision'] == ml.HF_REVISION for call in calls)
     patterns = calls[1]['allow_patterns']
     assert patterns[:len(mdata.CORE_PATTERNS)] == list(mdata.CORE_PATTERNS)
     extra = patterns[len(mdata.CORE_PATTERNS):]
