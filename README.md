@@ -1,5 +1,7 @@
 # mislocus
 
+[**Paper (arXiv:2612.29218)**](https://arxiv.org/abs/2612.29218) · [PDF (v1)](https://arxiv.org/pdf/2612.29218v1) · [DOI](https://doi.org/10.48550/arXiv.2612.29218)
+
 Does your cell-image representation see when a missense variant moves a protein? `mislocus` scores per-cell features on the
 **MisLocus** benchmark (**3,332,309** QC-passed single cells across **6 batches / 56 plates**; **250** wild-type reference
 proteins and **1,291** missense variants across **282** genes; **1,055** paired comparisons across **125** genes, evaluating
